@@ -1,0 +1,41 @@
+# Secrets and local configuration
+.env
+*.env
+!*.env.example
+config.toml
+config.*.toml
+!config.example.toml
+appsettings.*.local.json
+scripts/pipeline.psd1
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# .NET build output
+bin/
+obj/
+TestResults/
+
+# MQL5 build output and logs
+*.ex5
+*.log
+
+# Market data and simulation databases (broker data must not be redistributed)
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.csv
+
+# Synthetic bars made from a formula, with no market data in them
+!signal-pipeline/signal-service/samples/synthetic-*.csv
+
+# Supervisor and process logs
+logs/
