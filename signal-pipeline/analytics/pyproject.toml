@@ -1,0 +1,50 @@
+[build-system]
+requires       = ["setuptools>=77"]
+build-backend  = "setuptools.build_meta"
+
+[project]
+name             = "trade-analytics"
+version          = "1.0.0"
+description      = "Closed-trade review for the trading desk's strategies, read from MetaTrader 5 history"
+requires-python  = ">=3.11"
+license          = "MIT"
+dependencies     = [
+    "pandas>=2.2",
+    "MetaTrader5>=5.0; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev  = ["pytest>=8", "pytest-cov>=6", "ruff>=0.6", "mypy>=2.0", "pandas-stubs", "jupyter"]
+
+[tool.setuptools]
+py-modules  = ["trade_history"]
+
+[tool.pytest.ini_options]
+testpaths   = ["tests"]
+pythonpath  = ["."]
+addopts     = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length     = 120
+target-version  = "py311"
+
+[tool.ruff.format]
+exclude  = ["*.ipynb", "*.md", "tests/*"]
+
+[tool.ruff.lint]
+select  = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party  = ["trade_history"]
+
+[tool.mypy]
+python_version  = "3.11"
+strict          = true
+files           = ["trade_history.py"]
+
+[tool.coverage.run]
+source  = ["trade_history"]
+
+[tool.coverage.report]
+fail_under    = 90
+show_missing  = true
