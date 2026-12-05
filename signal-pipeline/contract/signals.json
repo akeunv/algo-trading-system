@@ -1,0 +1,44 @@
+[
+  {
+    "name": "entry with a price",
+    "notification": "{\"Strategy\": \"MALC\", \"Direction\": \"BUY\", \"Price\": 2000.5}",
+    "request": { "Strategy": "MALC", "Direction": "BUY", "Price": 2000.5 },
+    "held": [],
+    "orders": [
+      { "action": "open", "side": "BUY", "volume": 2.0, "take_profit": 2100.525, "stop_loss": 1960.49, "strategy": "MALC" }
+    ]
+  },
+  {
+    "name": "reversal with lower-case keys and the price as text",
+    "notification": "{\"strategy\": \"MALC\", \"direction\": \"SELL\", \"price\": \"2000\"}",
+    "request": { "Strategy": "MALC", "Direction": "SELL", "Price": 2000 },
+    "held": [ { "strategy": "MALC", "side": "BUY" } ],
+    "orders": [
+      { "action": "close", "ticket": 100 },
+      { "action": "open", "side": "SELL", "volume": 2.0, "take_profit": 1900.0, "stop_loss": 2040.0, "strategy": "MALC" }
+    ]
+  },
+  {
+    "name": "close without a price",
+    "notification": "{\"Strategy\": \"MALC\", \"Direction\": \"CLOSE_BUY\"}",
+    "request": { "Strategy": "MALC", "Direction": "CLOSE_BUY" },
+    "held": [ { "strategy": "MALC", "side": "BUY" } ],
+    "orders": [
+      { "action": "close", "ticket": 100 }
+    ]
+  },
+  {
+    "name": "strategy the desk does not know",
+    "notification": "{\"Strategy\": \"NOPE\", \"Direction\": \"BUY\", \"Price\": 2000.5}",
+    "request": { "Strategy": "NOPE", "Direction": "BUY", "Price": 2000.5 },
+    "held": [],
+    "orders": []
+  },
+  {
+    "name": "notification that is not a signal",
+    "notification": "BTCUSDT Crossing 2,000.5",
+    "request": null,
+    "held": [],
+    "orders": []
+  }
+]

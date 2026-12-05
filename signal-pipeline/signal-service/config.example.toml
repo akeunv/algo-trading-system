@@ -1,0 +1,35 @@
+# Copy to config.toml (git-ignored). Environment variables override these values:
+# SIGNAL_FEED_KIND, SIGNAL_REPLAY_PATH, SIGNAL_REPLAY_SPEED, SIGNAL_MT5_SYMBOL, SIGNAL_MT5_PATH,
+# SIGNAL_MT5_SERVER_UTC_OFFSET, SIGNAL_MT5_GRACE, SIGNAL_BYBIT_SYMBOL, SIGNAL_DESK_URL,
+# SIGNAL_DESK_TIMEOUT
+
+[feed]
+# Where the candles come from: "mt5" for a MetaTrader 5 terminal, "bybit" for Bybit's public spot
+# market data, or "replay" for a CSV file.
+kind  = "mt5"
+
+[mt5]
+# The symbol as the terminal names it, and the terminal to read from. Without a path, the package
+# connects to the terminal it finds first.
+symbol  = "XAUUSD"
+path    = "C:/Program Files/MetaTrader 5/terminal64.exe"
+# Seconds to wait after a bar closes, for ticks that reach the terminal late.
+grace   = 2
+# Hours that the server clock is ahead of UTC. Leave it out to learn it from the ticks.
+# server_utc_offset  = 2
+
+[bybit]
+# The spot symbol as Bybit names it. The feed needs no account or key, and the websockets package
+# (pip install -e .[bybit]).
+symbol  = "BTCUSDT"
+
+[replay]
+# A CSV of bars, relative to this file. The speed is how many times faster than real time to run;
+# 0 does not wait between bars.
+path   = "samples/synthetic-sine-1m.csv"
+speed  = 60
+
+[desk]
+# The order endpoint of the trading desk, and how many seconds to wait for its answer.
+url      = "http://127.0.0.1:5000/order"
+timeout  = 5

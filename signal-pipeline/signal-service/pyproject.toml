@@ -1,0 +1,49 @@
+[build-system]
+requires       = ["setuptools>=77"]
+build-backend  = "setuptools.build_meta"
+
+[project]
+name             = "signal-service"
+version          = "1.0.0"
+description      = "Turns closed candles from a market data source into signals for the trading desk"
+requires-python  = ">=3.11"
+license          = "MIT"
+dependencies     = ["MetaTrader5>=5.0; sys_platform == 'win32'"]
+
+[project.optional-dependencies]
+dev    = ["pytest>=8", "pytest-cov>=6", "ruff>=0.6", "mypy>=2.0"]
+bybit  = ["websockets>=15"]
+
+[tool.setuptools.packages.find]
+include  = ["signal_service*"]
+
+[tool.pytest.ini_options]
+testpaths   = ["tests"]
+pythonpath  = [".", "tests"]
+addopts     = "-p no:cacheprovider"
+log_level   = "INFO"
+
+[tool.ruff]
+line-length     = 120
+target-version  = "py311"
+
+[tool.ruff.format]
+exclude  = ["*.md", "tests/*"]
+
+[tool.ruff.lint]
+select  = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party  = ["signal_service", "synthetic", "fakes", "fake_mt5", "fake_bybit"]
+
+[tool.mypy]
+python_version  = "3.11"
+strict          = true
+files           = ["signal_service"]
+
+[tool.coverage.run]
+source  = ["signal_service"]
+
+[tool.coverage.report]
+fail_under    = 90
+show_missing  = true

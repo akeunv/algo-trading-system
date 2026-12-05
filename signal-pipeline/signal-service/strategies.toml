@@ -1,0 +1,13 @@
+# The strategies that the signal service runs. Each table name is the strategy name that the
+# trading desk knows from ../trading-desk/strategies.toml, where the volume and the exits are set.
+# kind picks the plugin, interval the candle length, and inputs are passed to the plugin.
+
+[MALC]
+kind      = "MALC"
+interval  = "1m"
+inputs    = { fast = 9, slow = 21 }
+
+[RSB]
+kind      = "RSB"
+interval  = "1m"
+inputs    = { length = 14, oversold = 30.0, overbought = 70.0, warmup = 100 }
