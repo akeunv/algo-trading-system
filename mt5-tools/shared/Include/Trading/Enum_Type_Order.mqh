@@ -1,0 +1,1 @@
+enum ENUM_TYPE_ORDER { BUY, SELL };

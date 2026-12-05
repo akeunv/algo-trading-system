@@ -1,0 +1,6 @@
+enum ENUM_UPDATE_MODE {
+  UPDATE_DC = 10,
+  UPDATE_IC = 100,
+  UPDATE_NO = 0,
+  UPDATE_UE = 1000
+};

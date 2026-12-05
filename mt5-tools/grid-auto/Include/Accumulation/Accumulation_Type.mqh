@@ -1,0 +1,5 @@
+enum ACCUMULATION_TYPE {
+  CDDG,
+  CDDR,
+  FIXED,
+};
