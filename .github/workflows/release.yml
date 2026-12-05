@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - signal-service-v*
+      - trading-desk-v*
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Read the component and the version from the tag
+        run: |
+          component="${TAG%-v*}"
+          version="${TAG##*-v}"
+          echo "COMPONENT=$component" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "DIRECTORY=signal-pipeline/$component" >> "$GITHUB_ENV"
+      - name: Check that the tag matches pyproject.toml
+        run: |
+          stated=$(python -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' "$DIRECTORY/pyproject.toml")
+          if [ "$stated" != "$VERSION" ]; then
+            echo "::error::The tag is for version $VERSION, but $DIRECTORY/pyproject.toml states $stated"
+            exit 1
+          fi
+      - name: Test
+        working-directory: ${{ env.DIRECTORY }}
+        run: |
+          pip install -e . pytest pytest-cov
+          pytest --cov
+      - name: Build the wheel
+        working-directory: ${{ env.DIRECTORY }}
+        run: |
+          pip install build
+          python -m build --wheel --outdir dist
+      - name: Publish the release
+        working-directory: ${{ env.DIRECTORY }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          README: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/signal-pipeline
+        run: |
+          {
+            echo "The $COMPONENT package $VERSION as a wheel, built from this tag after its tests passed."
+            echo "The wheel holds the code only. The component README describes its settings and how to"
+            echo "run it: $README/$COMPONENT/README.md"
+          } > notes.md
+          gh release create "$TAG" dist/*.whl --title "$COMPONENT $VERSION" --notes-file notes.md

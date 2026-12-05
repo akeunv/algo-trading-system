@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks git . --redact --no-banner --ignore-gitleaks-allow
+
+  notification-service:
+    name: Notification service (.NET)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: signal-pipeline/notification-service
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet format NotificationService.slnx --verify-no-changes
+      - run: dotnet build NotificationService.slnx --configuration Release
+      - run: dotnet test NotificationService.slnx --configuration Release --no-build -p:CollectCoverage=true
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $coverage = ([xml](Get-Content tests/NotificationService.Tests/TestResults/coverage.cobertura.xml)).coverage
+          $line = [double]$coverage.'line-rate'
+          $branch = [double]$coverage.'branch-rate'
+          "### Notification service coverage`n`n| Line | Branch |`n|---|---|`n| {0:P1} | {1:P1} |" -f $line, $branch >> $env:GITHUB_STEP_SUMMARY
+
+  mt5-tools:
+    name: MetaTrader 5 tools (clang-format)
+    runs-on: ubuntu-latest
+    env:
+      CLANG_FORMAT_VERSION: 23.1.5
+    defaults:
+      run:
+        working-directory: mt5-tools
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install "clang-format==${CLANG_FORMAT_VERSION}"
+      - run: git ls-files -z '*.mq5' '*.mqh' '*.h' '*.hpp' '*.c' '*.cpp' | xargs -0 clang-format --dry-run --Werror
+
+  scripts:
+    name: Scripts (PowerShell)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+      - run: Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+      - run: Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck
+      - run: .\scripts\Test_Scripts.ps1
+      - run: .\scripts\Test_Docs.ps1
+
+  python:
+    name: ${{ matrix.component }} (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [signal-service, trading-desk, analytics, pine]
+        python: ["3.11", "3.14"]
+        include:
+          - component: signal-service
+            directory: signal-pipeline/signal-service
+            install: pip install -e ".[bybit]" pytest pytest-cov ruff mypy
+          - component: trading-desk
+            directory: signal-pipeline/trading-desk
+            install: pip install -e . pytest pytest-cov ruff mypy types-waitress
+          - component: analytics
+            directory: signal-pipeline/analytics
+            install: pip install -e . pytest pytest-cov ruff mypy pandas-stubs
+          - component: pine
+            directory: pine
+            install: pip install pytest pytest-cov ruff mypy
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: ${{ matrix.install }}
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: pytest --cov
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          echo "### ${{ matrix.component }} coverage (Python ${{ matrix.python }})" >> "$GITHUB_STEP_SUMMARY"
+          coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY"
+      - if: matrix.component == 'pine'
+        run: python pine_lint.py

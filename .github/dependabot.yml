@@ -1,0 +1,42 @@
+version: 2
+
+updates:
+  - package-ecosystem: pip
+    directories:
+      - /signal-pipeline/signal-service
+      - /signal-pipeline/trading-desk
+      - /signal-pipeline/analytics
+      - /pine
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: nuget
+    directories:
+      - /signal-pipeline/notification-service/src/NotificationService
+      - /signal-pipeline/notification-service/tests/NotificationService.Tests
+    schedule:
+      interval: monthly
+    groups:
+      dotnet:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: Microsoft.Extensions.*
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        update-types:
+          - minor
+          - patch
