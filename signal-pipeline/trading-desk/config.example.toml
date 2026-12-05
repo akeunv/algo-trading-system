@@ -1,0 +1,20 @@
+# Copy to config.toml (git-ignored). Environment variables override these values:
+# MT5_ACCOUNT, MT5_SERVER, MT5_SYMBOL, MT5_FILLING_MODE, MT5_PATH, TRADING_DESK_HOST,
+# TRADING_DESK_PORT, TRADING_DESK_MAX_PRICE_DEVIATION
+
+[mt5]
+account       = 12345678
+server        = "Broker-Server-Name"
+symbol        = "XAUUSD"
+filling_mode  = "IOC"
+# The terminal that is signed in to the account, the same as in the signal service's settings. With
+# it, the desk starts the terminal and connects again when the terminal process ends.
+path          = "C:/Program Files/MetaTrader 5/terminal64.exe"
+
+[server]
+host  = "127.0.0.1"
+port  = 5000
+
+[trading]
+# Skip an entry when the signal price is further than this percentage from the broker price.
+max_price_deviation  = 0.01

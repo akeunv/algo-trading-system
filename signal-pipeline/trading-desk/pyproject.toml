@@ -1,0 +1,51 @@
+[build-system]
+requires       = ["setuptools>=77"]
+build-backend  = "setuptools.build_meta"
+
+[project]
+name             = "trading-desk"
+version          = "1.0.0"
+description      = "Flask backend that turns trading signals into MetaTrader 5 orders"
+requires-python  = ">=3.11"
+license          = "MIT"
+dependencies     = [
+    "flask>=3.1",
+    "waitress>=3.0",
+    "MetaTrader5>=5.0; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev  = ["pytest>=8", "pytest-cov>=6", "ruff>=0.6", "mypy>=2.0", "types-waitress"]
+
+[tool.setuptools]
+packages  = ["trading_desk"]
+
+[tool.pytest.ini_options]
+testpaths   = ["tests"]
+pythonpath  = [".", "tests"]
+addopts     = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length     = 120
+target-version  = "py311"
+
+[tool.ruff.format]
+exclude  = ["*.md", "tests/*"]
+
+[tool.ruff.lint]
+select  = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party  = ["trading_desk", "fake_mt5"]
+
+[tool.mypy]
+python_version  = "3.11"
+strict          = true
+files           = ["trading_desk"]
+
+[tool.coverage.run]
+source  = ["trading_desk"]
+
+[tool.coverage.report]
+fail_under    = 90
+show_missing  = true

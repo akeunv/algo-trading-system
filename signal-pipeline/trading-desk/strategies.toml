@@ -1,0 +1,40 @@
+# One table per strategy, keyed by the name a signal carries and MT5 stores as the order comment.
+# volume        lots per position
+# sides         entry signals the strategy trades; with both sides an entry first closes the opposite side
+# take_profits  one entry per position opened on entry, in percent of price (0 = none)
+# stop_loss     percent of price applied to every position (0 = none)
+# closes        close signals the strategy handles: CLOSE, CLOSE_BUY, CLOSE_SELL, PARTIAL_BUY
+#
+# MALC and RSB are the strategies the signal service runs. The other rows show the remaining
+# combinations the desk supports: several take profits, a partial close, and closes without a take
+# profit or stop loss. A new strategy is one more table under its own name.
+
+[BOH]
+volume        = 2.6
+sides         = ["BUY"]
+take_profits  = [0.5, 1.0, 0.0]
+stop_loss     = 1.0
+closes        = ["CLOSE"]
+
+[MALC]
+volume        = 2.0
+sides         = ["BUY", "SELL"]
+take_profits  = [5.0]
+stop_loss     = 2.0
+closes        = ["CLOSE_BUY", "CLOSE_SELL"]
+
+[RSB]
+volume        = 1.0
+sides         = ["BUY"]
+closes        = ["CLOSE_BUY"]
+
+[RSD]
+volume        = 1.0
+sides         = ["BUY"]
+take_profits  = [0.0, 0.0]
+closes        = ["PARTIAL_BUY", "CLOSE_BUY"]
+
+[SRS]
+volume        = 1.0
+sides         = ["BUY", "SELL"]
+closes        = ["CLOSE", "CLOSE_BUY", "CLOSE_SELL"]
