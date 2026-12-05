@@ -1,0 +1,169 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "EMA Plus RSI",
+    shorttitle                  = "EPR",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_ema_fast_length = input.int(
+    defval  = 5,
+    title   = "Fast EMA Length"
+)
+
+in_ema_slow_length = input.int(
+    defval  = 13,
+    title   = "Slow EMA Length"
+)
+
+in_rsi_length = input.int(
+    defval  = 7,
+    title   = "RSI Length"
+)
+
+in_rsi_bull = input.float(
+    defval  = 55,
+    title   = "RSI Bull Level"
+)
+
+in_rsi_bear = input.float(
+    defval  = 45,
+    title   = "RSI Bear Level"
+)
+
+in_atr_length = input.int(
+    defval  = 14,
+    title   = "ATR Length"
+)
+
+in_atr_min = input.float(
+    defval  = 0.5,
+    title   = "Minimum ATR"
+)
+
+in_atr_profit = input.float(
+    defval  = 1.6,
+    title   = "Take Profit (x ATR)"
+)
+
+in_atr_stop = input.float(
+    defval  = 0.8,
+    title   = "Stop Loss (x ATR)"
+)
+
+in_atr_trail = input.float(
+    defval  = 0.5,
+    title   = "Trailing Stop (x ATR)"
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "EPR: " + action + " at " + price
+
+
+
+
+ema_fast    = ta.ema(close, in_ema_fast_length)
+ema_slow    = ta.ema(close, in_ema_slow_length)
+rsi         = ta.rsi(close, in_rsi_length)
+atr         = ta.atr(in_atr_length)
+
+is_volatile     = atr > in_atr_min
+trail_points    = atr * in_atr_trail / syminfo.mintick
+
+
+is_bullish = ta.crossover(ema_fast,     ema_slow)
+is_bearish = ta.crossunder(ema_fast,    ema_slow)
+
+is_entry_buy = (
+        is_bullish
+    and rsi > in_rsi_bull
+    and is_volatile
+)
+
+is_entry_sell = (
+        is_bearish
+    and rsi < in_rsi_bear
+    and is_volatile
+)
+
+
+
+
+if is_entry_buy
+    strategy.entry(
+        id              = "BUY",
+        direction       = strategy.long,
+        alert_message   = alert_text("buy")
+    )
+
+    strategy.exit(
+        id                  = "TP/SL BUY",
+        from_entry          = "BUY",
+        limit               = close + atr * in_atr_profit,
+        stop                = close - atr * in_atr_stop,
+        trail_points        = trail_points,
+        trail_offset        = trail_points,
+        comment_loss        = "SL",
+        comment_profit      = "PF",
+        comment_trailing    = "TS",
+        alert_message       = alert_text("close")
+    )
+
+
+
+
+if is_entry_sell
+    strategy.entry(
+        id              = "SELL",
+        direction       = strategy.short,
+        alert_message   = alert_text("sell")
+    )
+
+    strategy.exit(
+        id                  = "TP/SL SELL",
+        from_entry          = "SELL",
+        limit               = close - atr * in_atr_profit,
+        stop                = close + atr * in_atr_stop,
+        trail_points        = trail_points,
+        trail_offset        = trail_points,
+        comment_loss        = "SL",
+        comment_profit      = "PF",
+        comment_trailing    = "TS",
+        alert_message       = alert_text("close")
+    )
+
+
+
+
+plot(
+    series  = ema_fast,
+    title   = "Fast EMA",
+    color   = #80808090
+)
+
+plot(
+    series  = ema_slow,
+    title   = "Slow EMA",
+    color   = #FFFFFF90
+)

@@ -1,0 +1,204 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "Stochastic RSI",
+    shorttitle                  = "SRS",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = false,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_stoch_length = input.int(
+    defval  = 14,
+    title   = "Stoch Length"
+)
+
+in_rsi_length = input.int(
+    defval  = 14,
+    title   = "RSI Length"
+)
+
+in_k_smoothing = input.int(
+    defval  = 5,
+    title   = "K Smoothing"
+)
+
+in_d_smoothing = input.int(
+    defval  = 5,
+    title   = "D Smoothing"
+)
+
+in_overbought = input.float(
+    defval  = 80,
+    title   = "Overbought"
+)
+
+in_oversold = input.float(
+    defval  = 20,
+    title   = "Oversold"
+)
+
+in_session_a = input.session(
+    defval  = "1500-1800:23456",
+    title   = "Trading Session A"
+)
+
+in_session_b = input.session(
+    defval  = "2100-0000:23456",
+    title   = "Trading Session B"
+)
+
+in_timezone_offset = input.int(
+    defval  = 9,
+    title   = "UTC (+/-)",
+    minval  = -12,
+    maxval  = 14
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "SRS: " + action + " at " + price
+
+
+is_in_session(session) =>
+    sign        = in_timezone_offset >= 0 ? "+" : "-"
+    timezone    = "UTC" + sign + str.tostring(math.abs(in_timezone_offset))
+    not na(time(timeframe.period, session, timezone))
+
+
+close_position(prefix, direction) =>
+    price_diff  = close - strategy.position_avg_price
+    pnl         = price_diff * math.sign(strategy.position_size)
+    strategy.close_all(
+        comment         = prefix + " " + str.tostring(pnl, "####.##"),
+        alert_message   = alert_text(direction),
+        immediately     = true
+    )
+
+
+
+
+rsi     = ta.rsi(close, in_rsi_length)
+k_line  = ta.sma(ta.stoch(rsi, rsi, rsi, in_stoch_length), in_k_smoothing)
+d_line  = ta.sma(k_line, in_d_smoothing)
+
+is_session_open = is_in_session(in_session_a) or is_in_session(in_session_b)
+is_overbought   = k_line > in_overbought
+is_oversold     = k_line < in_oversold
+
+is_cross_bull   = ta.crossover(k_line,  d_line) and is_oversold
+is_cross_bear   = ta.crossunder(k_line, d_line) and is_overbought
+
+is_entry_buy = (
+        is_session_open
+    and strategy.position_size <= 0
+    and is_cross_bull
+)
+
+is_entry_sell = (
+        is_session_open
+    and strategy.position_size >= 0
+    and is_cross_bear
+)
+
+
+
+
+if is_entry_buy
+    strategy.entry(
+        id              = "B",
+        direction       = strategy.long,
+        alert_message   = alert_text("buy")
+    )
+
+
+if is_entry_sell
+    strategy.entry(
+        id              = "S",
+        direction       = strategy.short,
+        alert_message   = alert_text("sell")
+    )
+
+
+if strategy.position_size != 0 and not is_session_open
+    close_position("TO", "close")
+
+else if strategy.position_size > 0 and is_overbought
+    close_position("CB", "close long")
+
+else if strategy.position_size < 0 and is_oversold
+    close_position("CS", "close short")
+
+
+
+
+plot(
+    series      = k_line,
+    title       = "%K Line",
+    color       = #80808090,
+    linewidth   = 2
+)
+
+plot(
+    series      = d_line,
+    title       = "%D Line",
+    color       = #FFFFFF90,
+    linewidth   = 1
+)
+
+line_overbought = hline(
+    price       = in_overbought,
+    title       = "Overbought Line",
+    color       = #80808090,
+    linestyle   = hline.style_dotted
+)
+
+line_oversold = hline(
+    price       = in_oversold,
+    title       = "Oversold Line",
+    color       = #FFFFFF90,
+    linestyle   = hline.style_dotted
+)
+
+fill(
+    hline1  = line_overbought,
+    hline2  = line_oversold,
+    color   = color.new(color.purple, 97),
+    title   = "Neutral Zone"
+)
+
+plotshape(
+    series      = is_cross_bull,
+    title       = "Bull Cross",
+    style       = shape.triangleup,
+    location    = location.bottom,
+    color       = #FFFFFF90,
+    size        = size.small
+)
+
+plotshape(
+    series      = is_cross_bear,
+    title       = "Bear Cross",
+    style       = shape.triangledown,
+    location    = location.top,
+    color       = #80808090,
+    size        = size.small
+)

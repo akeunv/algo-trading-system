@@ -1,0 +1,120 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "Alpha Volume Strategy",
+    shorttitle                  = "AVS",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_volume_threshold = input.int(
+    defval  = 140,
+    title   = "Volume Threshold"
+)
+
+in_percent_profit = input.float(
+    defval  = 4.0,
+    title   = "Profit %"
+)
+
+in_percent_stop = input.float(
+    defval  = 2.0,
+    title   = "Stop %"
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "AVS: " + action + " at " + price
+
+
+mark_volume(color_mark) =>
+    label.new(
+        x       = bar_index,
+        y       = close,
+        text    = str.tostring(volume, format.volume),
+        style   = label.style_circle,
+        color   = color_mark,
+        size    = size.small
+    )
+
+
+
+
+is_high_volume = volume >= in_volume_threshold
+
+is_entry_buy = (
+        strategy.position_size <= 0
+    and close > open
+    and is_high_volume
+)
+
+is_entry_sell = (
+        strategy.position_size >= 0
+    and close < open
+    and is_high_volume
+)
+
+
+
+
+if is_entry_buy
+    mark_volume(#FFFFFF90)
+
+    strategy.entry(
+        id              = "Long",
+        direction       = strategy.long,
+        alert_message   = alert_text("buy")
+    )
+
+    strategy.exit(
+        id              = "Exit",
+        from_entry      = "Long",
+        limit           = close * (1 + in_percent_profit * 0.01),
+        stop            = close * (1 - in_percent_stop   * 0.01),
+        comment_profit  = "TP",
+        comment_loss    = "SL",
+        alert_profit    = alert_text("close long"),
+        alert_loss      = alert_text("close long")
+    )
+
+
+
+
+if is_entry_sell
+    mark_volume(#80808090)
+
+    strategy.entry(
+        id              = "Short",
+        direction       = strategy.short,
+        alert_message   = alert_text("sell")
+    )
+
+    strategy.exit(
+        id              = "Exit",
+        from_entry      = "Short",
+        limit           = close * (1 - in_percent_profit * 0.01),
+        stop            = close * (1 + in_percent_stop   * 0.01),
+        comment_profit  = "TP",
+        comment_loss    = "SL",
+        alert_profit    = alert_text("close short"),
+        alert_loss      = alert_text("close short")
+    )

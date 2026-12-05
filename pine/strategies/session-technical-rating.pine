@@ -1,0 +1,221 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "Session Technical Rating",
+    shorttitle                  = "STR",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+import TradingView/TechnicalRating/3 as tr
+
+
+
+
+in_session = input.session(
+    defval  = "0700-2000",
+    title   = "Session (exchange timezone)"
+)
+
+in_entry_threshold = input.float(
+    defval  = 0.3,
+    title   = "Entry rating threshold",
+    minval  = 0.0,
+    step    = 0.1
+)
+
+in_bracket_mode = input.string(
+    defval  = "ATR",
+    title   = "Bracket mode",
+    options = ["Percent", "ATR"]
+)
+
+in_factor_stop = input.float(
+    defval  = 3.0,
+    title   = "Stop factor",
+    minval  = 0.1,
+    step    = 0.1
+)
+
+in_factor_target = input.float(
+    defval  = 20.0,
+    title   = "Target factor",
+    minval  = 0.1,
+    step    = 0.1
+)
+
+in_atr_length = input.int(
+    defval  = 14,
+    title   = "ATR Length",
+    minval  = 1
+)
+
+in_use_risk = input.bool(
+    defval  = false,
+    title   = "Risk-based position sizing"
+)
+
+in_risk_percent = input.float(
+    defval  = 0.5,
+    title   = "Risk per trade (% of equity)",
+    minval  = 0.01,
+    step    = 0.1
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "STR: " + action + " at " + price
+
+
+bracket_offset(float factor, float atr) => (
+    in_bracket_mode == "Percent"
+        ? strategy.position_avg_price * factor * 0.01
+        : atr * factor
+)
+
+
+render_row(table tb, int row, string name, float value, color value_color) =>
+    color_text  = color.new(color.white, 50)
+    color_table = color.new(color.gray, 70)
+
+    table.cell(
+        table_id    = tb,
+        column      = 0,
+        row         = row,
+        text        = name,
+        text_color  = color_text,
+        bgcolor     = color_table
+    )
+
+    table.cell(
+        table_id    = tb,
+        column      = 1,
+        row         = row,
+        text        = na(value) ? "" : str.tostring(value, format.mintick),
+        text_color  = value_color,
+        bgcolor     = color_table
+    )
+
+
+
+
+[rating_total, rating_osc, rating_ma] = tr.calcRatingAll()
+
+atr         = ta.atr(in_atr_length)
+risk_qty    = strategy.equity * in_risk_percent / 100 / (atr * in_factor_stop)
+qty_entry   = in_use_risk and risk_qty > 0 ? risk_qty : na
+
+is_in_session = not na(time(timeframe.period, in_session))
+
+is_entry_buy = (
+        barstate.isconfirmed
+    and is_in_session
+    and rating_total > in_entry_threshold
+)
+
+is_entry_sell = (
+        barstate.isconfirmed
+    and is_in_session
+    and rating_total < -in_entry_threshold
+)
+
+
+
+
+if is_entry_buy
+    strategy.entry(
+        id              = "Long",
+        direction       = strategy.long,
+        qty             = qty_entry,
+        alert_message   = alert_text("buy")
+    )
+
+
+if is_entry_sell
+    strategy.entry(
+        id              = "Short",
+        direction       = strategy.short,
+        qty             = qty_entry,
+        alert_message   = alert_text("sell")
+    )
+
+
+
+
+side            = int(math.sign(strategy.position_size))
+is_long         = side > 0
+has_position    = side != 0
+
+price_entry     = has_position ? strategy.position_avg_price : na
+price_stop      = price_entry - side * bracket_offset(in_factor_stop,       atr)
+price_target    = price_entry + side * bracket_offset(in_factor_target,     atr)
+
+
+if has_position
+    strategy.exit(
+        id              = is_long ? "Long exit" : "Short exit",
+        from_entry      = is_long ? "Long" : "Short",
+        stop            = price_stop,
+        limit           = price_target,
+        comment_loss    = is_long ? "LS" : "SS",
+        comment_profit  = is_long ? "LP" : "SP",
+        alert_loss      = alert_text("close"),
+        alert_profit    = alert_text("close")
+    )
+
+
+
+
+var table tb = table.new(
+    position    = position.middle_right,
+    columns     = 2,
+    rows        = 3
+)
+
+if barstate.islast
+    render_row(tb, 0, "E", price_entry,     color.new(color.blue, 50))
+    render_row(tb, 1, "S", price_stop,      color.new(color.red, 50))
+    render_row(tb, 2, "T", price_target,    color.new(color.green, 50))
+
+
+
+
+plot(
+    series  = is_long ? price_stop : na,
+    title   = "Bull Stop",
+    color   = #FFFFFF90,
+    style   = plot.style_linebr
+)
+
+plot(
+    series  = is_long ? na : price_stop,
+    title   = "Bear Stop",
+    color   = #80808090,
+    style   = plot.style_linebr
+)
+
+plot(
+    series  = price_target,
+    title   = "Target",
+    color   = #7CD99290,
+    style   = plot.style_linebr
+)

@@ -1,0 +1,151 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "Open Range Breakout",
+    shorttitle                  = "ORB",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_session_range = input.session(
+    defval  = "0930-1030",
+    title   = "Open Range"
+)
+
+in_session_trade = input.session(
+    defval  = "1030-0600",
+    title   = "Trading Session"
+)
+
+in_color_range_top = input.color(
+    defval  = color.new(color.white, 50),
+    title   = "Range Top Color",
+    group   = "STYLE"
+)
+
+in_color_range_bot = input.color(
+    defval  = color.new(color.white, 50),
+    title   = "Range Bottom Color",
+    group   = "STYLE"
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "ORB: " + action + " at " + price
+
+
+extend_line(line range_line, float level) =>
+    range_line.set_x2(time)
+    range_line.set_y1(level)
+    range_line.set_y2(level)
+
+
+
+
+is_in_range     = not na(time(timeframe.period, in_session_range))
+is_in_trade     = not na(time(timeframe.period, in_session_trade))
+is_range_start  = is_in_range and not is_in_range[1]
+
+
+var float   range_top   = na
+var float   range_bot   = na
+var line    line_top    = na
+var line    line_bot    = na
+
+
+if is_range_start
+    range_top   := high
+    range_bot   := low
+
+    line_top := line.new(
+        x1      = time,
+        y1      = high,
+        x2      = time,
+        y2      = high,
+        xloc    = xloc.bar_time,
+        color   = in_color_range_top
+    )
+
+    line_bot := line.new(
+        x1      = time,
+        y1      = low,
+        x2      = time,
+        y2      = low,
+        xloc    = xloc.bar_time,
+        color   = in_color_range_bot
+    )
+
+else if is_in_range
+    range_top   := math.max(range_top, high)
+    range_bot   := math.min(range_bot, low)
+
+
+extend_line(line_top, range_top)
+extend_line(line_bot, range_bot)
+
+
+is_cross_top = ta.crossover(close,      range_top)
+is_cross_bot = ta.crossunder(close,     range_bot)
+
+is_break_bull = (
+        barstate.isconfirmed
+    and is_in_trade
+    and is_cross_top
+)
+
+is_break_bear = (
+        barstate.isconfirmed
+    and is_in_trade
+    and is_cross_bot
+)
+
+
+
+
+if is_break_bull
+    strategy.entry(
+        id              = "Long",
+        direction       = strategy.long,
+        alert_message   = alert_text("buy")
+    )
+
+    if strategy.position_size < 0
+        strategy.close_all(
+            comment         = "Close",
+            immediately     = true,
+            alert_message   = alert_text("close short")
+        )
+
+
+if is_break_bear
+    strategy.entry(
+        id              = "Short",
+        direction       = strategy.short,
+        alert_message   = alert_text("sell")
+    )
+
+    if strategy.position_size > 0
+        strategy.close_all(
+            comment         = "Close",
+            immediately     = true,
+            alert_message   = alert_text("close long")
+        )

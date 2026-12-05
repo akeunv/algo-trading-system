@@ -1,0 +1,50 @@
+//@version=6
+indicator(
+    title       = "Alpha Volume Indicator",
+    shorttitle  = "AVI",
+    overlay     = true
+)
+
+
+
+
+in_volume_threshold = input.int(
+    defval  = 100,
+    title   = "Volume Threshold"
+)
+
+in_timeframe = input.timeframe(
+    defval  = "1S",
+    title   = "Lower Timeframe"
+)
+
+
+
+
+mark_volume(float price, float amount, color color_mark) =>
+    label.new(
+        x       = bar_index,
+        y       = price,
+        text    = str.tostring(amount, format.volume),
+        style   = label.style_circle,
+        color   = color_mark,
+        size    = size.small
+    )
+
+
+
+
+[price_close, price_open, volume_lower] = request.security(
+    symbol      = syminfo.tickerid,
+    timeframe   = in_timeframe,
+    expression  = [close, open, volume]
+)
+
+is_high_volume = volume_lower >= in_volume_threshold
+
+
+if is_high_volume and price_close > price_open
+    mark_volume(price_close, volume_lower, #FFFFFF90)
+
+if is_high_volume and price_close < price_open
+    mark_volume(price_close, volume_lower, #80808090)

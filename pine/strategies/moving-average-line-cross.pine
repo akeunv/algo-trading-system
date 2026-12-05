@@ -1,0 +1,131 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "Moving Average Line Cross Strategy",
+    shorttitle                  = "MALC",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_ma_fast_length = input.int(
+    defval  = 9,
+    title   = "Fast MA Length"
+)
+
+in_ma_slow_length = input.int(
+    defval  = 21,
+    title   = "Slow MA Length"
+)
+
+in_percent_profit = input.float(
+    defval  = 5.0,
+    title   = "Profit %"
+)
+
+in_percent_stop = input.float(
+    defval  = 2.0,
+    title   = "Stop %"
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "MALC: " + action + " at " + price
+
+
+
+
+ma_fast = ta.sma(close, in_ma_fast_length)
+ma_slow = ta.sma(close, in_ma_slow_length)
+
+bool is_bearish = ta.crossunder(ma_fast,    ma_slow)
+bool is_bullish = ta.crossover(ma_fast,     ma_slow)
+
+is_entry_buy = (
+        barstate.isconfirmed
+    and strategy.position_size <= 0
+    and is_bullish
+)
+
+is_entry_sell = (
+        barstate.isconfirmed
+    and strategy.position_size >= 0
+    and is_bearish
+)
+
+
+
+
+if is_entry_buy
+    strategy.entry(
+        id              = "B",
+        direction       = strategy.long,
+        alert_message   = alert_text("buy")
+    )
+
+    strategy.exit(
+        id              = "ST",
+        from_entry      = "B",
+        limit           = close * (1 + in_percent_profit * 0.01),
+        stop            = close * (1 - in_percent_stop   * 0.01),
+        comment_loss    = "SL",
+        comment_profit  = "Close",
+        alert_loss      = alert_text("close long"),
+        alert_profit    = alert_text("close long")
+    )
+
+
+
+
+if is_entry_sell
+    strategy.entry(
+        id              = "S",
+        direction       = strategy.short,
+        alert_message   = alert_text("sell")
+    )
+
+    strategy.exit(
+        id              = "ST",
+        from_entry      = "S",
+        limit           = close * (1 - in_percent_profit * 0.01),
+        stop            = close * (1 + in_percent_stop   * 0.01),
+        comment_loss    = "SL",
+        comment_profit  = "Close",
+        alert_loss      = alert_text("close short"),
+        alert_profit    = alert_text("close short")
+    )
+
+
+
+
+plot(
+    series  = ma_fast,
+    title   = "Fast MA",
+    color   = #80808090,
+    style   = plot.style_line
+)
+
+plot(
+    series  = ma_slow,
+    title   = "Slow MA",
+    color   = #FFFFFF90,
+    style   = plot.style_line
+)

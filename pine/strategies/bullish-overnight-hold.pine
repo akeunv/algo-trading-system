@@ -1,0 +1,101 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "Bullish Overnight Hold",
+    shorttitle                  = "BOH",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_entry_session = input.session(
+    defval  = "1650-1700",
+    title   = "Entry Session"
+)
+
+in_exit_session = input.session(
+    defval  = "0825-0830",
+    title   = "Exit Session"
+)
+
+in_percent_profit = input.float(
+    defval  = 4.5,
+    title   = "Profit %"
+)
+
+in_percent_stop = input.float(
+    defval  = 2.0,
+    title   = "Stop %"
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "BOH: " + action + " at " + price
+
+
+is_in_session(session) =>
+    not na(time(timeframe.period, session))
+
+
+
+
+[prev_month_close, prev_month_open] = request.security(
+    symbol      = syminfo.tickerid,
+    timeframe   = "M",
+    expression  = [close[1], open[1]]
+)
+
+
+is_entry = (
+        prev_month_close > prev_month_open
+    and is_in_session(in_entry_session)
+)
+
+
+
+
+if is_entry
+    strategy.entry(
+        id              = "Long",
+        direction       = strategy.long,
+        alert_message   = alert_text("buy")
+    )
+
+
+if strategy.position_size > 0
+    price_entry = strategy.position_avg_price
+
+    strategy.exit(
+        id              = "Exit",
+        from_entry      = "Long",
+        limit           = price_entry * (1 + in_percent_profit * 0.01),
+        stop            = price_entry * (1 - in_percent_stop   * 0.01),
+        alert_profit    = alert_text("close"),
+        alert_loss      = alert_text("close")
+    )
+
+
+if is_in_session(in_exit_session)
+    strategy.close_all(
+        comment         = "Close",
+        immediately     = true,
+        alert_message   = alert_text("close")
+    )

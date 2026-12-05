@@ -1,0 +1,45 @@
+[build-system]
+requires       = ["setuptools>=77"]
+build-backend  = "setuptools.build_meta"
+
+[project]
+name            = "pine-lint"
+version          = "1.0.0"
+description      = "Format checks for the TradingView Pine scripts"
+requires-python  = ">=3.11"
+
+[project.optional-dependencies]
+dev  = ["pytest>=8", "pytest-cov>=6", "ruff>=0.6", "mypy>=2.0"]
+
+[tool.setuptools]
+py-modules  = ["pine_lint"]
+
+[tool.pytest.ini_options]
+testpaths   = ["tests"]
+pythonpath  = ["."]
+addopts     = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length     = 120
+target-version  = "py311"
+
+[tool.ruff.format]
+exclude  = ["*.md", "tests/*"]
+
+[tool.ruff.lint]
+select  = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party  = ["pine_lint"]
+
+[tool.mypy]
+python_version  = "3.11"
+strict          = true
+files           = ["pine_lint.py"]
+
+[tool.coverage.run]
+source  = ["pine_lint"]
+
+[tool.coverage.report]
+fail_under    = 90
+show_missing  = true

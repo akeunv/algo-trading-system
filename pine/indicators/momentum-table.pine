@@ -1,0 +1,93 @@
+//@version=6
+indicator(
+    title       = "Momentum Table",
+    shorttitle  = "MMT",
+    overlay     = true
+)
+
+
+
+
+in_timeframe = input.timeframe(
+    defval  = "5",
+    title   = "Timeframe"
+)
+
+in_rsi_length = input.int(
+    defval  = 14,
+    title   = "RSI Length"
+)
+
+in_stoch_length = input.int(
+    defval  = 14,
+    title   = "Stoch Length"
+)
+
+in_stoch_smooth = input.int(
+    defval  = 3,
+    title   = "Stoch Smoothing"
+)
+
+in_dmi_length = input.int(
+    defval  = 14,
+    title   = "DMI Length"
+)
+
+
+
+
+momentum() =>
+    stoch                       = ta.stoch(close, high, low, in_stoch_length)
+    k_line                      = ta.sma(stoch, in_stoch_smooth)
+    d_line                      = ta.sma(k_line, in_stoch_smooth)
+    rsi                         = ta.rsi(close, in_rsi_length)
+    [di_plus, di_minus, adx]    = ta.dmi(in_dmi_length, in_dmi_length)
+
+    [rsi, k_line, d_line, di_plus, di_minus, adx]
+
+
+render_row(table tb, int row, string name, float value) =>
+    color_text  = color.new(color.white, 50)
+    color_table = color.new(color.gray, 70)
+
+    table.cell(
+        table_id    = tb,
+        column      = 0,
+        row         = row,
+        text        = name,
+        text_color  = color_text,
+        bgcolor     = color_table
+    )
+
+    table.cell(
+        table_id    = tb,
+        column      = 1,
+        row         = row,
+        text        = str.tostring(value, format.percent),
+        text_color  = color_text,
+        bgcolor     = color_table
+    )
+
+
+
+
+[rsi, k_line, d_line, di_plus, di_minus, adx] = request.security(
+    symbol      = syminfo.tickerid,
+    timeframe   = in_timeframe,
+    expression  = momentum()
+)
+
+
+var table tb = table.new(
+    position    = position.top_right,
+    columns     = 2,
+    rows        = 6
+)
+
+if barstate.islast
+    render_row(tb, 0, "RSI",    rsi)
+    render_row(tb, 1, "K",      k_line)
+    render_row(tb, 2, "D",      d_line)
+    render_row(tb, 3, "PDI",    di_plus)
+    render_row(tb, 4, "MDI",    di_minus)
+    render_row(tb, 5, "ADX",    adx)

@@ -1,0 +1,277 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "RSI Divergence",
+    shorttitle                  = "RSD",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = false,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_rsi_source = input.source(
+    defval  = close,
+    title   = "RSI Source"
+)
+
+in_rsi_length = input.int(
+    defval  = 14,
+    title   = "RSI Length",
+    minval  = 1
+)
+
+in_overbought = input.int(
+    defval  = 70,
+    title   = "Overbought",
+    minval  = 70
+)
+
+in_oversold = input.int(
+    defval  = 30,
+    title   = "Oversold"
+)
+
+in_window = input.int(
+    defval  = 20,
+    title   = "Divergence Window",
+    minval  = 2
+)
+
+in_enable_bull = input.bool(
+    defval  = true,
+    title   = "Enable Bullish"
+)
+
+in_enable_bear = input.bool(
+    defval  = true,
+    title   = "Enable Bearish"
+)
+
+in_enable_break_even = input.bool(
+    defval  = true,
+    title   = "Enable Break Even"
+)
+
+in_enable_partial_profit = input.bool(
+    defval  = true,
+    title   = "Enable Partial Profit"
+)
+
+in_partial_percent = input.float(
+    defval  = 50,
+    title   = "Partial Profit %",
+    minval  = 1,
+    maxval  = 100
+)
+
+in_stop_type = input.string(
+    defval      = "PERCENT",
+    title       = "Trailing StopLoss Type",
+    options     = ["ATR", "PERCENT", "NONE"]
+)
+
+in_stop_factor = input.float(
+    defval  = 5,
+    title   = "Stop Loss Factor",
+    minval  = 1
+)
+
+in_atr_length = input.int(
+    defval  = 14,
+    title   = "ATR Length for Trailing Stop"
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "RSD: " + action + " at " + price
+
+
+profit_comment(prefix) =>
+    prefix + " " + str.tostring(close - strategy.position_avg_price, "####.##")
+
+
+
+
+rsi = ta.rsi(in_rsi_source, in_rsi_length)
+
+low_recent      = ta.lowest(low,    in_window)
+low_before      = low_recent[in_window]
+rsi_low_recent  = ta.lowest(rsi,    in_window)
+rsi_low_before  = rsi_low_recent[in_window]
+
+high_recent     = ta.highest(high,  in_window)
+high_before     = high_recent[in_window]
+rsi_high_recent = ta.highest(rsi,   in_window)
+rsi_high_before = rsi_high_recent[in_window]
+
+is_bull = (
+        in_enable_bull
+    and low == low_recent
+    and low_recent < low_before
+    and rsi_low_recent > rsi_low_before
+    and rsi_low_before < in_oversold
+)
+
+is_bear = (
+        in_enable_bear
+    and high == high_recent
+    and high_recent > high_before
+    and rsi_high_recent < rsi_high_before
+)
+
+
+is_long         = strategy.position_size > 0
+is_take_profit  = ta.crossover(rsi, in_overbought)
+has_trail_stop  = in_stop_type != "NONE"
+atr             = ta.atr(in_atr_length)
+stop_distance   = (
+    in_stop_type == "ATR"
+        ? in_stop_factor * atr
+        : close * in_stop_factor / 100
+)
+
+
+var float trailing_stop = na
+
+trailing_stop := (
+    is_long and has_trail_stop
+        ? math.max(low - stop_distance, nz(trailing_stop))
+        : na
+)
+
+is_trail_hit = ta.crossunder(close, trailing_stop)
+
+partial_action = "close " + str.tostring(in_partial_percent) + "% of long"
+
+
+var float full_position_size = 0.0
+
+is_entry_buy = (
+        barstate.isconfirmed
+    and strategy.position_size == 0
+    and is_bull
+)
+
+is_exit_buy = (
+        is_long
+    and (has_trail_stop ? is_trail_hit : is_take_profit or is_bear)
+)
+
+is_break_even = (
+        barstate.isconfirmed
+    and is_long
+    and strategy.position_size == full_position_size
+    and in_enable_break_even
+    and is_take_profit
+)
+
+
+
+
+if is_entry_buy
+    strategy.entry(
+        id              = "L",
+        direction       = strategy.long,
+        alert_message   = alert_text("buy")
+    )
+
+    full_position_size := strategy.default_entry_qty(close)
+
+
+
+
+if is_exit_buy
+    strategy.close_all(
+        comment         = profit_comment(has_trail_stop ? "TS" : "CL"),
+        alert_message   = alert_text("close long"),
+        immediately     = true
+    )
+
+
+
+
+if is_break_even
+    if in_enable_partial_profit
+        strategy.close(
+            id              = "L",
+            comment         = profit_comment("P"),
+            qty_percent     = in_partial_percent,
+            alert_message   = alert_text(partial_action),
+            immediately     = true
+        )
+
+    strategy.exit(
+        id              = "B",
+        from_entry      = "L",
+        stop            = strategy.position_avg_price,
+        comment_loss    = profit_comment("B"),
+        alert_loss      = alert_text("close long")
+    )
+
+
+
+
+plot(
+    series  = rsi,
+    title   = "RSI",
+    color   = color.new(color.white, 70)
+)
+
+hline(
+    price       = 50,
+    title       = "Midline",
+    linestyle   = hline.style_dotted
+)
+
+hline(
+    price       = in_overbought,
+    title       = "Overbought Level",
+    linestyle   = hline.style_solid
+)
+
+hline(
+    price       = in_oversold,
+    title       = "Oversold Level",
+    linestyle   = hline.style_solid
+)
+
+plot(
+    series      = is_bull ? rsi : na,
+    title       = "Bull Divergence",
+    color       = #FFFFFF90,
+    style       = plot.style_circles,
+    linewidth   = 3
+)
+
+plot(
+    series      = is_bear ? rsi : na,
+    title       = "Bear Divergence",
+    color       = #80808090,
+    style       = plot.style_circles,
+    linewidth   = 3
+)
+
+plot(
+    series          = trailing_stop,
+    title           = "Trailing Stop",
+    color           = color.new(color.purple, 30),
+    style           = plot.style_linebr,
+    force_overlay   = true
+)

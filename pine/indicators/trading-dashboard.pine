@@ -1,0 +1,206 @@
+//@version=6
+indicator(
+    title       = "Dashboard",
+    shorttitle  = "DSB",
+    overlay     = true
+)
+
+
+
+
+in_table_pos_x = input.string(
+    defval  = "right",
+    title   = "Table Position",
+    options = ["left", "center", "right"],
+    inline  = "position",
+    group   = "Table"
+)
+
+in_table_pos_y = input.string(
+    defval  = "top",
+    title   = "",
+    options = ["top", "middle", "bottom"],
+    inline  = "position",
+    group   = "Table"
+)
+
+in_rsi_length = input.int(
+    defval  = 14,
+    title   = "RSI Length"
+)
+
+in_rsi_overbought = input.float(
+    defval  = 70,
+    title   = "RSI Overbought"
+)
+
+in_rsi_oversold = input.float(
+    defval  = 30,
+    title   = "RSI Oversold"
+)
+
+in_ema_length = input.int(
+    defval  = 50,
+    title   = "EMA Length"
+)
+
+in_adx_length = input.int(
+    defval  = 14,
+    title   = "ADX Length"
+)
+
+in_adx_trend = input.float(
+    defval  = 25,
+    title   = "ADX Trend Level"
+)
+
+in_timeframe_1 = input.timeframe(
+    defval  = "60",
+    title   = "Timeframe 1",
+    group   = "Timeframes"
+)
+
+in_timeframe_2 = input.timeframe(
+    defval  = "240",
+    title   = "Timeframe 2",
+    group   = "Timeframes"
+)
+
+in_timeframe_3 = input.timeframe(
+    defval  = "1D",
+    title   = "Timeframe 3",
+    group   = "Timeframes"
+)
+
+in_timeframe_4 = input.timeframe(
+    defval  = "1W",
+    title   = "Timeframe 4",
+    group   = "Timeframes"
+)
+
+
+
+
+snapshot() =>
+    [di_plus, di_minus, adx] = ta.dmi(in_adx_length, in_adx_length)
+
+    [ta.rsi(close, in_rsi_length), ta.ema(close, in_ema_length), adx]
+
+
+rsi_color(float rsi) => (
+    rsi >= in_rsi_overbought
+        ? color.new(color.red, 100 - rsi)
+        : rsi <= in_rsi_oversold
+            ? color.new(color.green, rsi)
+            : na
+)
+
+
+ema_color(float percent) => (
+    percent > 0
+        ? color.new(color.green, 50 + percent / 30)
+        : percent < 0
+            ? color.new(color.red, 50 + percent / 30)
+            : na
+)
+
+
+adx_color(float adx) => (
+    adx >= in_adx_trend
+        ? color.new(color.green, 50 - adx)
+        : na
+)
+
+
+timeframe_label(string tf) =>
+    seconds = timeframe.in_seconds(tf)
+    months  = nz(str.tonumber(str.replace(tf, "M", "")), 1)
+
+    label = (
+        str.endswith(tf, "M")
+            ? "MN" + str.tostring(months, "#")
+            : seconds % 604800 == 0
+                ? "W" + str.tostring(seconds / 604800, "#")
+                : seconds % 86400 == 0
+                    ? "D" + str.tostring(seconds / 86400, "#")
+                    : seconds % 3600 == 0
+                        ? "H" + str.tostring(seconds / 3600, "#")
+                        : seconds % 60 == 0
+                            ? "M" + str.tostring(seconds / 60, "#")
+                            : "S" + str.tostring(seconds, "#")
+    )
+
+    label
+
+
+render_cell(table tb, int column, int row, string value, color value_color) =>
+    color_text  = color.new(color.white, 50)
+    color_table = color.new(color.gray, 70)
+
+    table.cell(
+        table_id    = tb,
+        column      = column,
+        row         = row,
+        text        = value,
+        text_color  = na(value_color) ? color_text : value_color,
+        bgcolor     = color_table
+    )
+
+
+render_value(table tb, int column, int row, float value, color value_color) =>
+    text_value = str.tostring(value, format.percent)
+    render_cell(tb, column, row, text_value, value_color)
+
+
+render_row(table tb, int row, string name, float rsi, float ema, float adx) =>
+    percent = (close - ema) / ema * 100
+
+    render_cell(tb,     0, row, name,       na)
+    render_value(tb,    1, row, rsi,        rsi_color(rsi))
+    render_value(tb,    2, row, percent,    ema_color(percent))
+    render_value(tb,    3, row, adx,        adx_color(adx))
+
+
+
+
+[rsi_1, ema_1, adx_1] = request.security(
+    symbol      = syminfo.tickerid,
+    timeframe   = in_timeframe_1,
+    expression  = snapshot()
+)
+
+[rsi_2, ema_2, adx_2] = request.security(
+    symbol      = syminfo.tickerid,
+    timeframe   = in_timeframe_2,
+    expression  = snapshot()
+)
+
+[rsi_3, ema_3, adx_3] = request.security(
+    symbol      = syminfo.tickerid,
+    timeframe   = in_timeframe_3,
+    expression  = snapshot()
+)
+
+[rsi_4, ema_4, adx_4] = request.security(
+    symbol      = syminfo.tickerid,
+    timeframe   = in_timeframe_4,
+    expression  = snapshot()
+)
+
+
+var table tb = table.new(
+    position    = in_table_pos_y + "_" + in_table_pos_x,
+    columns     = 4,
+    rows        = 5
+)
+
+if barstate.islast
+    render_cell(tb, 0, 0, "TF",     na)
+    render_cell(tb, 1, 0, "RSI",    na)
+    render_cell(tb, 2, 0, "EMD",    na)
+    render_cell(tb, 3, 0, "ADX",    na)
+
+    render_row(tb, 1, timeframe_label(in_timeframe_1),  rsi_1, ema_1, adx_1)
+    render_row(tb, 2, timeframe_label(in_timeframe_2),  rsi_2, ema_2, adx_2)
+    render_row(tb, 3, timeframe_label(in_timeframe_3),  rsi_3, ema_3, adx_3)
+    render_row(tb, 4, timeframe_label(in_timeframe_4),  rsi_4, ema_4, adx_4)

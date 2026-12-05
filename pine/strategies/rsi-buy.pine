@@ -1,0 +1,92 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "RSI Buy",
+    shorttitle                  = "RSB",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_rsi_length = input.int(
+    defval  = 14,
+    title   = "RSI Length"
+)
+
+in_overbought = input.float(
+    defval  = 69.0,
+    title   = "Overbought"
+)
+
+in_oversold = input.float(
+    defval  = 30.0,
+    title   = "Oversold"
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "RSB: " + action + " at " + price
+
+
+
+
+rsi = ta.rsi(close, in_rsi_length)
+
+is_cross_up = rsi[1] < in_oversold and rsi > in_oversold
+is_cross_dw = rsi[1] > in_oversold and rsi < in_oversold
+
+is_take_profit = ta.crossover(rsi, in_overbought)
+
+is_entry_buy = (
+        barstate.isconfirmed
+    and strategy.position_size <= 0
+    and is_cross_up
+)
+
+is_exit_stop = (
+        barstate.isconfirmed
+    and strategy.position_size > 0
+    and is_cross_dw
+)
+
+
+
+
+if is_entry_buy
+    strategy.entry(
+        id              = "Long",
+        direction       = strategy.long,
+        alert_message   = alert_text("buy")
+    )
+
+
+if is_exit_stop
+    strategy.close_all(
+        comment         = "SL",
+        alert_message   = alert_text("close")
+    )
+
+
+if strategy.position_size > 0 and is_take_profit
+    strategy.close_all(
+        comment         = "Exit",
+        alert_message   = alert_text("close")
+    )

@@ -1,0 +1,191 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "Hull Trend Strategy",
+    shorttitle                  = "HTS",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+DIRECTION_ALL   = "ALL"
+DIRECTION_BUY   = "BUY"
+DIRECTION_SELL  = "SELL"
+
+
+
+
+in_direction = input.string(
+    defval      = DIRECTION_BUY,
+    title       = "Strategy Direction",
+    options     = [DIRECTION_BUY, DIRECTION_SELL, DIRECTION_ALL]
+)
+
+in_source = input.source(
+    defval  = close,
+    title   = "Source"
+)
+
+in_hull_length = input.int(
+    defval  = 50,
+    title   = "Hull Length"
+)
+
+in_hull_lookback = input.int(
+    defval  = 2,
+    title   = "Hull Lookback",
+    minval  = 1
+)
+
+in_hull_line_width = input.int(
+    defval  = 1,
+    title   = "Hull Line Thickness"
+)
+
+in_adx_length = input.int(
+    defval  = 14,
+    title   = "ADX Length"
+)
+
+in_adx_threshold = input.float(
+    defval  = 0,
+    title   = "ADX Threshold",
+    step    = 1.0
+)
+
+in_percent_stop = input.float(
+    defval  = 1.5,
+    title   = "Stop %",
+    step    = 0.5
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "HTS: " + action + " at " + price
+
+
+
+
+strategy.risk.allow_entry_in(
+    in_direction == DIRECTION_BUY
+        ? strategy.direction.long
+        : in_direction == DIRECTION_SELL
+            ? strategy.direction.short
+            : strategy.direction.all
+)
+
+
+
+
+hull        = ta.hma(in_source, in_hull_length)
+hull_prev   = hull[in_hull_lookback]
+is_rising   = hull > hull_prev
+is_falling  = hull < hull_prev
+
+[di_plus, di_minus, adx] = ta.dmi(in_adx_length, in_adx_length)
+
+is_trending = adx >= in_adx_threshold
+
+is_entry_buy = (
+        barstate.isconfirmed
+    and strategy.position_size <= 0
+    and is_rising
+    and is_trending
+)
+
+is_entry_sell = (
+        barstate.isconfirmed
+    and strategy.position_size >= 0
+    and is_falling
+    and is_trending
+)
+
+alert_buy   = in_direction == DIRECTION_SELL ? "close short" : "buy"
+alert_sell  = in_direction == DIRECTION_BUY  ? "close long"  : "sell"
+
+
+var float price_stop = na
+
+
+
+
+if is_entry_buy
+    price_stop := close * (1 - in_percent_stop * 0.01)
+
+    strategy.entry(
+        id              = "B",
+        direction       = strategy.long,
+        alert_message   = alert_text(alert_buy)
+    )
+
+
+if strategy.position_size > 0 and close <= price_stop
+    strategy.close_all(
+        comment         = "ST",
+        immediately     = true,
+        alert_message   = alert_text("close long")
+    )
+
+
+
+
+if is_entry_sell
+    price_stop := close * (1 + in_percent_stop * 0.01)
+
+    strategy.entry(
+        id              = "S",
+        direction       = strategy.short,
+        alert_message   = alert_text(alert_sell)
+    )
+
+
+if strategy.position_size < 0 and close >= price_stop
+    strategy.close_all(
+        comment         = "ST",
+        immediately     = true,
+        alert_message   = alert_text("close short")
+    )
+
+
+
+
+color_hull = is_rising ? #FFFFFF90 : #80808090
+
+plot_hull = plot(
+    series      = hull,
+    title       = "Hull",
+    color       = color_hull,
+    linewidth   = in_hull_line_width
+)
+
+plot_hull_prev = plot(
+    series      = hull_prev,
+    title       = "Hull Lookback",
+    color       = color_hull,
+    linewidth   = in_hull_line_width
+)
+
+fill(
+    plot1   = plot_hull,
+    plot2   = plot_hull_prev,
+    color   = color_hull,
+    title   = "Hull Band"
+)

@@ -1,0 +1,290 @@
+//@version=6
+//@strategy_alert_message {{strategy.order.alert_message}}
+
+
+
+
+strategy(
+    title                       = "Intraday Momentum Cross",
+    shorttitle                  = "IMC",
+    default_qty_type            = strategy.percent_of_equity,
+    default_qty_value           = 10,
+    initial_capital             = 100000,
+    commission_type             = strategy.commission.cash_per_contract,
+    commission_value            = 0.012,
+    slippage                    = 0,
+    use_bar_magnifier           = false,
+    calc_on_every_history_tick  = false,
+    overlay                     = true,
+    calc_on_every_tick          = true,
+    precision                   = 3
+)
+
+
+
+
+in_trading_session = input.session(
+    defval  = "0000-0000:23456",
+    title   = "Trading Session"
+)
+
+in_close_hour = input.int(
+    defval  = 18,
+    title   = "Session Close Hour"
+)
+
+in_close_minute = input.int(
+    defval  = 0,
+    title   = "Session Close Minute"
+)
+
+in_quantity = input.float(
+    defval  = 1,
+    title   = "Quantity"
+)
+
+in_percent_profit = input.float(
+    defval  = 2.0,
+    title   = "Profit %"
+)
+
+in_percent_stop = input.float(
+    defval  = 1.0,
+    title   = "Stop %"
+)
+
+in_ma_fast_length = input.int(
+    defval  = 9,
+    title   = "Fast MA Length",
+    group   = "Signals"
+)
+
+in_ma_slow_length = input.int(
+    defval  = 21,
+    title   = "Slow MA Length",
+    group   = "Signals"
+)
+
+in_rsi_length = input.int(
+    defval  = 14,
+    title   = "RSI Length",
+    group   = "Signals"
+)
+
+in_rsi_bull = input.float(
+    defval  = 55,
+    title   = "RSI Bull Level",
+    group   = "Signals"
+)
+
+in_rsi_bear = input.float(
+    defval  = 45,
+    title   = "RSI Bear Level",
+    group   = "Signals"
+)
+
+in_stoch_length = input.int(
+    defval  = 14,
+    title   = "Stoch Length",
+    group   = "Signals"
+)
+
+in_stoch_smooth = input.int(
+    defval  = 3,
+    title   = "Stoch Smoothing",
+    group   = "Signals"
+)
+
+in_stoch_overbought = input.float(
+    defval  = 80,
+    title   = "Stoch Overbought",
+    group   = "Signals"
+)
+
+in_stoch_oversold = input.float(
+    defval  = 20,
+    title   = "Stoch Oversold",
+    group   = "Signals"
+)
+
+in_dmi_length = input.int(
+    defval  = 14,
+    title   = "DMI Length",
+    group   = "Signals"
+)
+
+in_dmi_threshold = input.float(
+    defval  = 25,
+    title   = "DMI Threshold",
+    group   = "Signals"
+)
+
+
+
+
+alert_text(action) =>
+    price = str.tostring(close, format.mintick)
+    "IMC: " + action + " at " + price
+
+
+
+
+ma_fast = ta.sma(close, in_ma_fast_length)
+ma_slow = ta.sma(close, in_ma_slow_length)
+rsi     = ta.rsi(close, in_rsi_length)
+k       = ta.sma(ta.stoch(close, high, low, in_stoch_length), in_stoch_smooth)
+d       = ta.sma(k, in_stoch_smooth)
+
+[di_plus, di_minus, adx] = ta.dmi(in_dmi_length, in_dmi_length)
+
+is_bullish = ta.crossover(ma_fast,      ma_slow)
+is_bearish = ta.crossunder(ma_fast,     ma_slow)
+
+is_in_session       = not na(time(timeframe.period, in_trading_session))
+is_session_close    = hour == in_close_hour and minute == in_close_minute
+
+
+is_entry_buy = (
+        barstate.isconfirmed
+    and strategy.position_size <= 0
+    and is_in_session
+    and is_bullish
+    and rsi         >   in_rsi_bull
+    and k           >   in_stoch_oversold
+    and k           >   d
+    and di_plus     >=  in_dmi_threshold
+)
+
+is_entry_sell = (
+        barstate.isconfirmed
+    and strategy.position_size >= 0
+    and is_in_session
+    and is_bearish
+    and rsi         <   in_rsi_bear
+    and k           <   in_stoch_overbought
+    and k           <   d
+    and di_minus    >=  in_dmi_threshold
+)
+
+
+var float price_entry   = na
+var float price_profit  = na
+var float price_stop    = na
+
+
+
+
+if is_session_close
+    strategy.cancel_all()
+    strategy.close_all(
+        comment         = "EOS",
+        immediately     = true,
+        alert_message   = alert_text("close")
+    )
+
+
+
+
+if is_entry_buy
+    price_entry     := close
+    price_profit    := close * (1 + in_percent_profit * 0.01)
+    price_stop      := close * (1 - in_percent_stop   * 0.01)
+
+    strategy.entry(
+        id              = "Long",
+        direction       = strategy.long,
+        qty             = in_quantity,
+        comment         = "Long",
+        alert_message   = alert_text("buy")
+    )
+
+    strategy.exit(
+        id              = "Long Exit",
+        from_entry      = "Long",
+        limit           = price_profit,
+        stop            = price_stop,
+        comment_profit  = "Long TP",
+        comment_loss    = "Long SL",
+        alert_profit    = alert_text("close long"),
+        alert_loss      = alert_text("close long")
+    )
+
+
+
+
+if is_entry_sell
+    price_entry     := close
+    price_profit    := close * (1 - in_percent_profit * 0.01)
+    price_stop      := close * (1 + in_percent_stop   * 0.01)
+
+    strategy.entry(
+        id              = "Short",
+        direction       = strategy.short,
+        qty             = in_quantity,
+        comment         = "Short",
+        alert_message   = alert_text("sell")
+    )
+
+    strategy.exit(
+        id              = "Short Exit",
+        from_entry      = "Short",
+        limit           = price_profit,
+        stop            = price_stop,
+        comment_profit  = "Short TP",
+        comment_loss    = "Short SL",
+        alert_profit    = alert_text("close short"),
+        alert_loss      = alert_text("close short")
+    )
+
+
+
+
+is_in_position = strategy.position_size != 0
+
+plot(
+    series  = ma_fast,
+    title   = "Fast MA",
+    color   = #80808090
+)
+
+plot(
+    series  = ma_slow,
+    title   = "Slow MA",
+    color   = #FFFFFF90
+)
+
+plot_stop = plot(
+    series          = is_in_position ? price_stop : na,
+    title           = "Stop",
+    color           = color.red,
+    style           = plot.style_steplinebr,
+    force_overlay   = true
+)
+
+plot_entry = plot(
+    series          = is_in_position ? price_entry : na,
+    title           = "Entry",
+    color           = color.blue,
+    style           = plot.style_steplinebr,
+    force_overlay   = true
+)
+
+plot_profit = plot(
+    series          = is_in_position ? price_profit : na,
+    title           = "Take Profit",
+    color           = color.green,
+    style           = plot.style_steplinebr,
+    force_overlay   = true
+)
+
+fill(
+    plot1   = plot_stop,
+    plot2   = plot_entry,
+    color   = color.new(color.red, 85)
+)
+
+fill(
+    plot1   = plot_entry,
+    plot2   = plot_profit,
+    color   = color.new(color.green, 85)
+)
