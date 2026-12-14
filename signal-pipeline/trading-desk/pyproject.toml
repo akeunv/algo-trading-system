@@ -15,7 +15,7 @@ dependencies     = [
 ]
 
 [project.optional-dependencies]
-dev  = ["pytest>=8", "pytest-cov>=7.1.0", "ruff>=0.6", "mypy>=2.4.1", "types-waitress"]
+dev  = ["pytest>=8", "pytest-cov>=7.1.0", "ruff>=0.17.7", "mypy>=2.4.1", "types-waitress"]
 
 [tool.setuptools]
 packages  = ["trading_desk"]
